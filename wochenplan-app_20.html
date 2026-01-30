@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mein Wochenplan</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            body { font-size: 12px; }
+        }
+        .day-number {
+            font-size: 2rem;
+            font-weight: 900;
+            line-height: 1;
+            letter-spacing: -0.02em;
+            color: #2C2C2C;
+        }
+        @media (max-width: 768px) {
+            .day-number {
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Food images for recipes
+        const RECIPE_IMAGES = {
+            'R001': 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=800&q=80',
+            'R002': 'https://images.unsplash.com/photo-1604909052743-94e838986d24?w=800&q=80',
+            'R003': 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=800&q=80',
+            'R004': 'https://images.unsplash.com/photo-1499028344343-cd173ffc68a9?w=800&q=80',
+            'R005': 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&q=80',
+            'R006': 'https://images.unsplash.com/photo-1574484284002-952d92456975?w=800&q=80',
+            'R007': 'https://images.unsplash.com/photo-1592417817098-8fd3d9eb14a5?w=800&q=80',
+            'R008': 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=800&q=80',
+            'R009': 'https://images.unsplash.com/photo-1607532941433-304659e8198a?w=800&q=80',
+            'R010': 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=800&q=80',
+            'R011': 'https://images.unsplash.com/photo-1608897013039-887f21d8c804?w=800&q=80',
+            'R012': 'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=800&q=80'
+        };
+
+        // Rezeptdatenbank
+        const RECIPES = {
+            'R001': {
+                name: 'Mozzarella-Salat mit Stremel & Heidelbeeren',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Mixsalat', amount: 20, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Radieschen', amount: 20, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Cherrytomaten', amount: 40, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 5, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Heidelbeeren (frisch)', amount: 30, unit: 'g', category: 'Obst & Früchte' },
+                    { name: 'Harzer Minis', amount: 20, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Mozzarella (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 6, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Senf (mittelscharf)', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Aceto Balsamico Essig', amount: 8, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Stremellachs (Bio)', amount: 40, unit: 'g', category: 'Fisch & Fleisch' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Proteinbrot', unit: 'Scheiben', defaultAmount: 2 },
+                    { name: 'Ei', unit: 'Stück', defaultAmount: 1 },
+                    { name: 'Walnüsse', unit: 'g', defaultAmount: 15 }
+                ]
+            },
+            'R002': {
+                name: 'Hähnchenpfanne in CurryRahm',
+                category: 'lunch',
+                ingredients: [
+                    { name: 'Brokkoli', amount: 150, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Paprika (grün)', amount: 150, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Champignons', amount: 60, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Knoblauch (TK o. frisch)', amount: 10, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Zwiebeln (rot, TK o. frisch)', amount: 20, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Creme leicht', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Hähnchenbrustfilet', amount: 200, unit: 'g', category: 'Fisch & Fleisch' },
+                    { name: 'Kokosöl', amount: 30, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Curry', amount: 1, unit: 'TL', category: 'Gewürze & Öle' },
+                    { name: 'Kurkuma', amount: 0.5, unit: 'TL', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Ingwer (frisch)', unit: 'g', defaultAmount: 10 },
+                    { name: 'Liebstöckel (frisch)', unit: 'g', defaultAmount: 5 }
+                ]
+            },
+            'R003': {
+                name: 'Pimped Rührei',
+                category: 'lunch',
+                ingredients: [
+                    { name: 'Cherrytomaten', amount: 40, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 10, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Babyspinat (frisch)', amount: 30, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Körniger Frischkäse (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Ei', amount: 3, unit: 'Stück', category: 'Eier & Milchprodukte' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Liebstöckel (frisch)', amount: 2, unit: 'g', category: 'Gemüse & Salat' }
+                ],
+                optional: [
+                    { name: 'Proteinbrot', unit: 'Scheiben', defaultAmount: 2 },
+                    { name: 'Knoblauch (TK o. frisch)', unit: 'g', defaultAmount: 5 }
+                ]
+            },
+            'R004': {
+                name: 'Mit Spinat-Feta-Creme gefüllte Champions',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Champignons', amount: 80, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Babyspinat (frisch)', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Knoblauch (TK o. frisch)', amount: 3, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Brokkoli', amount: 200, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 30, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Feta (light)', amount: 60, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Parmesan', amount: 20, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 10, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Zitronensaft', amount: 2, unit: 'ml', category: 'Gewürze & Öle' },
+                    { name: 'Senf (mittelscharf)', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Muskat', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Liebstöckel (frisch)', amount: 4, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 1, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Stremellachs (Bio)', unit: 'g', defaultAmount: 40 }
+                ]
+            },
+            'R005': {
+                name: 'Rote Beete Carpaccio mit Feta',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Rote Beete (vakuumiert)', amount: 125, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Mixsalat', amount: 25, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 6, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Feta (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Körniger Frischkäse (light)', amount: 20, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Walnüsse', amount: 15, unit: 'g', category: 'Brot, Getreide & Nüsse' },
+                    { name: 'Olivenöl', amount: 10, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Senf (mittelscharf)', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Aceto Balsamico Essig', amount: 8, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Bratpaprika', unit: 'g', defaultAmount: 50 },
+                    { name: 'Meersalz', unit: 'g', defaultAmount: 1 },
+                    { name: 'Olivenöl', unit: 'g', defaultAmount: 5 }
+                ]
+            },
+            'R006': {
+                name: 'Hackfleischpfanne mit Aubergine & Parmesan',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Aubergine', amount: 150, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Knoblauch (TK o. frisch)', amount: 3, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Zwiebeln (rot, TK o. frisch)', amount: 10, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Zucchini', amount: 150, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Paprika (grün)', amount: 150, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Cherrytomaten', amount: 40, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 12, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Parmesan', amount: 20, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Mozzarella (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Rinderhack (light)', amount: 200, unit: 'g', category: 'Fisch & Fleisch' },
+                    { name: 'Olivenöl', amount: 15, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Italienische Kräuter', amount: 0.5, unit: 'TL', category: 'Gewürze & Öle' },
+                    { name: 'Chilipulver', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Aceto Balsamico Essig', amount: 8, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Tomatenmark', amount: 1, unit: 'EL', category: 'Gewürze & Öle' },
+                    { name: 'Basilikum (TK o. frisch)', amount: 2, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Mixsalat', unit: 'g', defaultAmount: 30 },
+                    { name: 'Babyspinat (frisch)', unit: 'g', defaultAmount: 30 }
+                ]
+            },
+            'R007': {
+                name: 'Caprese mit Heidelbeeren & Babyspinat',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Cherrytomaten', amount: 80, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Babyspinat (frisch)', amount: 10, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Heidelbeeren (frisch)', amount: 25, unit: 'g', category: 'Obst & Früchte' },
+                    { name: 'Mozzarella (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 7, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Aceto Balsamico Essig', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Basilikum (TK o. frisch)', amount: 2, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Proteinbrot', unit: 'Scheiben', defaultAmount: 2 }
+                ]
+            },
+            'R008': {
+                name: 'Ofenlachs mit Zucchini & Tomaten',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Zucchini', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Cherrytomaten', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Knoblauch (TK o. frisch)', amount: 3, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Lachsfilet (Bio)', amount: 150, unit: 'g', category: 'Fisch & Fleisch' },
+                    { name: 'Olivenöl', amount: 15, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Senf (mittelscharf)', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Italienische Kräuter', amount: 0.5, unit: 'TL', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Zitronensaft', amount: 2, unit: 'ml', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Kurkuma', amount: 0.25, unit: 'TL', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Joghurt (light)', unit: 'g', defaultAmount: 100 }
+                ]
+            },
+            'R009': {
+                name: 'Sellerie-Kohlrabi-Salat mit Harzer Käse',
+                category: 'lunch',
+                ingredients: [
+                    { name: 'Staudensellerie', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Kohlrabi', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Mixsalat', amount: 20, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Frühlingszwiebeln', amount: 6, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Harzer Minis', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Körniger Frischkäse (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 6, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Senf (mittelscharf)', amount: 5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Aceto Balsamico Essig', amount: 8, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Proteinbrot', unit: 'Scheiben', defaultAmount: 2 },
+                    { name: 'Ei', unit: 'Stück', defaultAmount: 1 }
+                ]
+            },
+            'R010': {
+                name: 'Blumenkohl-Käse-Pfanne',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Blumenkohl (TK o. frisch)', amount: 200, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Brokkoli', amount: 100, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Paprika (grün)', amount: 50, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Zwiebeln (rot, TK o. frisch)', amount: 30, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Knoblauch (TK o. frisch)', amount: 3, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Feta (light)', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Creme leicht', amount: 50, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 6, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Schnittlauch (TK oder frisch)', amount: 2, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Kurkuma', amount: 1, unit: 'TL', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 1, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Ei', unit: 'Stück', defaultAmount: 1 }
+                ]
+            },
+            'R011': {
+                name: 'Feta mit Tomaten',
+                category: 'dinner',
+                ingredients: [
+                    { name: 'Frühlingszwiebeln', amount: 5, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Cherrytomaten', amount: 40, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Zwiebeln (rot, TK o. frisch)', amount: 10, unit: 'g', category: 'Gemüse & Salat' },
+                    { name: 'Feta (light)', amount: 60, unit: 'g', category: 'Eier & Milchprodukte' },
+                    { name: 'Olivenöl', amount: 2, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Pfeffer', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Salz', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' },
+                    { name: 'Paprika (edelsüß)', amount: 0.5, unit: 'g', category: 'Gewürze & Öle' }
+                ],
+                optional: [
+                    { name: 'Proteinbrot', unit: 'Scheiben', defaultAmount: 2 }
+                ]
+            },
+            'R012': {
+                name: 'Proteinshake mit Wildheidelbeeren und Mandelmilch',
+                category: 'snack',
+                ingredients: [
+                    { name: 'Wildheidelbeeren (TK)', amount: 20, unit: 'g', category: 'Obst & Früchte' },
+                    { name: 'Mandelmilch (ungesüßt)', amount: 250, unit: 'ml', category: 'Pflanzliche Milchalternativen' },
+                    { name: 'Whey Protein Vanillie', amount: 30, unit: 'g', category: 'Eier & Milchprodukte' }
+                ],
+                optional: []
+            }
+        };
+
+        const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+        function WochenplanApp() {
+            const [weekPlan, setWeekPlan] = useState(() => {
+                const saved = localStorage.getItem('weekPlan');
+                if (saved) {
+                    return JSON.parse(saved);
+                }
+                return DAYS.map(day => ({
+                    day,
+                    lunch: { recipeId: null, portions: 1, optionalIngredients: [] },
+                    dinner: { recipeId: null, portions: 1, optionalIngredients: [] }
+                }));
+            });
+
+            const [activeTab, setActiveTab] = useState('plan');
+            const [sortBy, setSortBy] = useState('category');
+            const [showAllRecipes, setShowAllRecipes] = useState(false);
+            const [checkedItems, setCheckedItems] = useState(() => {
+                const saved = localStorage.getItem('checkedItems');
+                return saved ? JSON.parse(saved) : {};
+            });
+            const [hideChecked, setHideChecked] = useState(() => {
+                const saved = localStorage.getItem('hideChecked');
+                return saved ? JSON.parse(saved) : false;
+            });
+
+            useEffect(() => {
+                localStorage.setItem('weekPlan', JSON.stringify(weekPlan));
+            }, [weekPlan]);
+
+            useEffect(() => {
+                localStorage.setItem('checkedItems', JSON.stringify(checkedItems));
+            }, [checkedItems]);
+
+            useEffect(() => {
+                localStorage.setItem('hideChecked', JSON.stringify(hideChecked));
+            }, [hideChecked]);
+
+            const updateMeal = (dayIndex, mealType, field, value) => {
+                setWeekPlan(prev => {
+                    const newPlan = [...prev];
+                    
+                    if (field === 'optionalAmount') {
+                        // Update amount for specific optional ingredient
+                        const optionals = newPlan[dayIndex][mealType].optionalIngredients;
+                        const idx = optionals.findIndex(o => o.name === value.name);
+                        if (idx > -1) {
+                            optionals[idx] = value;
+                        }
+                    } else {
+                        newPlan[dayIndex][mealType][field] = value;
+                        if (field === 'recipeId' && value === null) {
+                            newPlan[dayIndex][mealType].optionalIngredients = [];
+                        }
+                    }
+                    return newPlan;
+                });
+            };
+
+            const toggleOptionalIngredient = (dayIndex, mealType, optIngredient) => {
+                setWeekPlan(prev => {
+                    const newPlan = [...prev];
+                    const optional = newPlan[dayIndex][mealType].optionalIngredients;
+                    const idx = optional.findIndex(o => o.name === optIngredient.name);
+                    
+                    if (idx > -1) {
+                        // Remove if unchecked
+                        optional.splice(idx, 1);
+                    } else {
+                        // Add with default amount if checked
+                        optional.push({
+                            name: optIngredient.name,
+                            amount: optIngredient.defaultAmount,
+                            unit: optIngredient.unit
+                        });
+                    }
+                    return newPlan;
+                });
+            };
+
+            const toggleShoppingItem = (itemName) => {
+                setCheckedItems(prev => ({
+                    ...prev,
+                    [itemName]: !prev[itemName]
+                }));
+            };
+
+            const clearAllChecked = () => {
+                setCheckedItems({});
+            };
+
+            const toggleHideChecked = () => {
+                setHideChecked(prev => !prev);
+            };
+
+            const shoppingList = useMemo(() => {
+                const list = {};
+                
+                weekPlan.forEach(({ lunch, dinner }) => {
+                    [lunch, dinner].forEach(meal => {
+                        if (!meal.recipeId) return;
+                        
+                        const recipe = RECIPES[meal.recipeId];
+                        if (!recipe) return;
+
+                        // Add main ingredients
+                        recipe.ingredients.forEach(ing => {
+                            const key = ing.name;
+                            if (!list[key]) {
+                                list[key] = {
+                                    name: ing.name,
+                                    amount: 0,
+                                    unit: ing.unit,
+                                    category: ing.category,
+                                    usedIn: []
+                                };
+                            }
+                            list[key].amount += ing.amount * meal.portions;
+                            if (!list[key].usedIn.includes(recipe.name)) {
+                                list[key].usedIn.push(recipe.name);
+                            }
+                        });
+
+                        // Add optional ingredients with amounts
+                        meal.optionalIngredients.forEach(optIng => {
+                            const key = optIng.name;
+                            if (!list[key]) {
+                                list[key] = {
+                                    name: optIng.name,
+                                    amount: 0,
+                                    unit: optIng.unit,
+                                    category: 'Optionale Zutaten',
+                                    usedIn: []
+                                };
+                            }
+                            list[key].amount += optIng.amount;
+                            if (!list[key].usedIn.includes(recipe.name + ' (optional)')) {
+                                list[key].usedIn.push(recipe.name + ' (optional)');
+                            }
+                        });
+                    });
+                });
+
+                const listArray = Object.values(list);
+                
+                if (sortBy === 'category') {
+                    listArray.sort((a, b) => {
+                        if (a.category !== b.category) {
+                            return a.category.localeCompare(b.category);
+                        }
+                        return a.name.localeCompare(b.name);
+                    });
+                } else {
+                    listArray.sort((a, b) => a.name.localeCompare(b.name));
+                }
+
+                return listArray;
+            }, [weekPlan, sortBy]);
+
+            const resetPlan = () => {
+                if (confirm('Möchtest du wirklich den kompletten Wochenplan zurücksetzen?')) {
+                    setWeekPlan(DAYS.map(day => ({
+                        day,
+                        lunch: { recipeId: null, portions: 1, optionalIngredients: [] },
+                        dinner: { recipeId: null, portions: 1, optionalIngredients: [] }
+                    })));
+                }
+            };
+
+            const printShoppingList = () => {
+                window.print();
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-[#FAF8F5] to-[#F5F1ED]">
+                    <div className="max-w-7xl mx-auto p-4 sm:p-6">
+                        {/* Header */}
+                        <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                            <h1 className="text-4xl sm:text-5xl font-black text-[#2C2C2C] mb-1" style={{letterSpacing: '-0.02em'}}>
+                                HIGH PROTEIN
+                            </h1>
+                            <p className="text-xs text-gray-600 uppercase tracking-[0.2em] font-semibold">Wochenplan</p>
+                        </div>
+
+                        {/* Navigation */}
+                        <div className="bg-white rounded-2xl shadow-lg mb-6 no-print">
+                            <div className="flex flex-wrap gap-2 p-4">
+                                <button
+                                    onClick={() => setActiveTab('plan')}
+                                    className={`px-6 py-3 rounded-lg font-bold text-xs uppercase tracking-[0.15em] transition-all ${
+                                        activeTab === 'plan'
+                                            ? 'bg-[#2C2C2C] text-white shadow-md'
+                                            : 'bg-[#E8D5C4] text-[#2C2C2C] hover:bg-[#D4C5B4]'
+                                    }`}
+                                >
+                                    Wochenplan
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('shopping')}
+                                    className={`px-6 py-3 rounded-lg font-bold text-xs uppercase tracking-[0.15em] transition-all ${
+                                        activeTab === 'shopping'
+                                            ? 'bg-[#2C2C2C] text-white shadow-md'
+                                            : 'bg-[#E8D5C4] text-[#2C2C2C] hover:bg-[#D4C5B4]'
+                                    }`}
+                                >
+                                    Einkaufsliste ({shoppingList.length})
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('recipes')}
+                                    className={`px-6 py-3 rounded-lg font-bold text-xs uppercase tracking-[0.15em] transition-all ${
+                                        activeTab === 'recipes'
+                                            ? 'bg-[#2C2C2C] text-white shadow-md'
+                                            : 'bg-[#E8D5C4] text-[#2C2C2C] hover:bg-[#D4C5B4]'
+                                    }`}
+                                >
+                                    Rezepte
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Content */}
+                        {activeTab === 'plan' && (
+                            <div className="space-y-4">
+                                <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 no-print">
+                                    <button
+                                        onClick={resetPlan}
+                                        className="px-6 py-3 bg-[#2C2C2C] text-white rounded-lg hover:bg-[#1a1a1a] transition-colors font-bold text-xs uppercase tracking-[0.15em]"
+                                    >
+                                        Plan zurücksetzen
+                                    </button>
+                                </div>
+
+                                {weekPlan.map((dayPlan, dayIndex) => (
+                                    <div key={dayIndex} className="bg-white rounded-2xl shadow-lg overflow-hidden">
+                                        <div className="bg-[#E8D5C4] p-6">
+                                            <div className="flex items-baseline gap-4">
+                                                <span className="day-number">TAG {dayIndex + 1}</span>
+                                                <span className="text-xl font-bold text-[#2C2C2C]">{dayPlan.day}</span>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="p-6">
+                                        <div className="grid md:grid-cols-2 gap-6">
+                                            {/* Mittagessen */}
+                                            <MealCard
+                                                title="MITTAG"
+                                                meal={dayPlan.lunch}
+                                                recipes={RECIPES}
+                                                filterCategory="lunch"
+                                                onUpdate={(field, value) => updateMeal(dayIndex, 'lunch', field, value)}
+                                                onToggleOptional={(ing) => toggleOptionalIngredient(dayIndex, 'lunch', ing)}
+                                            />
+
+                                            {/* Abendessen */}
+                                            <MealCard
+                                                title="ABEND"
+                                                meal={dayPlan.dinner}
+                                                recipes={RECIPES}
+                                                filterCategory="dinner"
+                                                onUpdate={(field, value) => updateMeal(dayIndex, 'dinner', field, value)}
+                                                onToggleOptional={(ing) => toggleOptionalIngredient(dayIndex, 'dinner', ing)}
+                                            />
+                                        </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {activeTab === 'shopping' && (
+                            <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6">
+                                <div className="flex flex-wrap justify-between items-center mb-6 gap-4 no-print">
+                                    <h2 className="text-3xl font-black text-[#2C2C2C]" style={{letterSpacing: '-0.02em'}}>EINKAUFSLISTE</h2>
+                                    <div className="flex gap-2">
+                                        <select
+                                            value={sortBy}
+                                            onChange={(e) => setSortBy(e.target.value)}
+                                            className="px-4 py-2 border-2 border-[#E8D5C4] rounded-lg focus:outline-none focus:border-[#2C2C2C] font-medium"
+                                        >
+                                            <option value="category">Nach Warengruppe</option>
+                                            <option value="name">Nach Zutat (A-Z)</option>
+                                        </select>
+                                        <button
+                                            onClick={printShoppingList}
+                                            className="px-4 py-2 bg-[#2C2C2C] text-white rounded-lg hover:bg-[#1a1a1a] transition-colors font-bold text-xs uppercase tracking-[0.15em]"
+                                        >
+                                            Drucken
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {shoppingList.length === 0 ? (
+                                    <p className="text-gray-500 text-center py-8">
+                                        Noch keine Gerichte ausgewählt. Füge Rezepte zu deinem Wochenplan hinzu!
+                                    </p>
+                                ) : (
+                                    <>
+                                        <div className="flex flex-wrap gap-3 mb-6 no-print">
+                                            <label className="flex items-center gap-2 cursor-pointer bg-[#E8D5C4] px-4 py-2 rounded-lg hover:bg-[#D4C5B4] transition-colors">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={hideChecked}
+                                                    onChange={toggleHideChecked}
+                                                    className="w-4 h-4 rounded"
+                                                />
+                                                <span className="text-sm font-bold text-[#2C2C2C] uppercase tracking-wider">
+                                                    Erledigte ausblenden
+                                                </span>
+                                            </label>
+                                            <button
+                                                onClick={clearAllChecked}
+                                                className="px-4 py-2 bg-[#E8BDB5] text-[#2C2C2C] rounded-lg hover:bg-[#D4A99C] transition-colors text-sm font-bold uppercase tracking-wider"
+                                            >
+                                                Alle zurücksetzen
+                                            </button>
+                                        </div>
+
+                                        <div className="space-y-6">
+                                            {sortBy === 'category' ? (
+                                                Object.entries(
+                                                    shoppingList
+                                                        .filter(item => !hideChecked || !checkedItems[item.name])
+                                                        .reduce((acc, item) => {
+                                                            if (!acc[item.category]) acc[item.category] = [];
+                                                            acc[item.category].push(item);
+                                                            return acc;
+                                                        }, {})
+                                                ).map(([category, items]) => (
+                                                    <div key={category}>
+                                                        <h3 className="text-sm font-black text-[#2C2C2C] mb-3 border-b-2 border-[#E8D5C4] pb-2 uppercase tracking-wider">
+                                                            {category}
+                                                        </h3>
+                                                        <div className="grid gap-2">
+                                                            {items.map((item, idx) => (
+                                                                <ShoppingItem 
+                                                                    key={idx} 
+                                                                    item={item}
+                                                                    isChecked={checkedItems[item.name] || false}
+                                                                    onToggle={() => toggleShoppingItem(item.name)}
+                                                                />
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                ))
+                                            ) : (
+                                                <div className="grid gap-2">
+                                                    {shoppingList
+                                                        .filter(item => !hideChecked || !checkedItems[item.name])
+                                                        .map((item, idx) => (
+                                                            <ShoppingItem 
+                                                                key={idx} 
+                                                                item={item}
+                                                                isChecked={checkedItems[item.name] || false}
+                                                                onToggle={() => toggleShoppingItem(item.name)}
+                                                            />
+                                                        ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        )}
+
+                        {activeTab === 'recipes' && (
+                            <>
+                                <div className="bg-white rounded-2xl shadow-lg p-4 mb-6 no-print">
+                                    <label className="flex items-center gap-2 cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={showAllRecipes}
+                                            onChange={() => setShowAllRecipes(!showAllRecipes)}
+                                            className="w-4 h-4 rounded"
+                                        />
+                                        <span className="text-sm font-bold text-[#2C2C2C] uppercase tracking-wider">
+                                            Alle Rezepte anzeigen
+                                        </span>
+                                    </label>
+                                </div>
+                                
+                                <div className="grid md:grid-cols-2 gap-6">
+                                    {Object.entries(RECIPES)
+                                        .filter(([id, recipe]) => {
+                                            if (showAllRecipes) return true;
+                                            // Show only recipes that are selected in weekPlan
+                                            return weekPlan.some(day => 
+                                                day.lunch.recipeId === id || day.dinner.recipeId === id
+                                            );
+                                        })
+                                        .map(([id, recipe]) => {
+                                            const isSelected = weekPlan.some(day => 
+                                                day.lunch.recipeId === id || day.dinner.recipeId === id
+                                            );
+                                            
+                                            return (
+                                                <div key={id} className={`bg-white rounded-2xl shadow-lg overflow-hidden ${
+                                                    isSelected ? 'ring-4 ring-[#E8D5C4]' : ''
+                                                }`}>
+                                                    {isSelected && (
+                                                        <div className="bg-[#E8D5C4] px-4 py-2">
+                                                            <span className="text-xs font-black text-[#2C2C2C] uppercase tracking-wider">
+                                                                ✓ Im Wochenplan
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <img 
+                                                        src={RECIPE_IMAGES[id]} 
+                                                        alt={recipe.name}
+                                                        className="w-full h-48 object-cover"
+                                                    />
+                                                <div className="p-6">
+                                                    <div className="flex items-center gap-2 mb-3">
+                                                        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider" 
+                                                              style={{
+                                                                  backgroundColor: recipe.category === 'lunch' ? '#E8D5C4' : recipe.category === 'dinner' ? '#E8BDB5' : '#D4A99C',
+                                                                  color: '#2C2C2C'
+                                                              }}>
+                                                            {recipe.category === 'lunch' && 'Mittag'}
+                                                            {recipe.category === 'dinner' && 'Abend'}
+                                                            {recipe.category === 'snack' && 'Snack'}
+                                                        </span>
+                                                        <span className="text-xs text-gray-500 uppercase tracking-wider font-semibold">1 Portion</span>
+                                                    </div>
+                                                    
+                                                    <h3 className="text-xl font-bold text-[#2C2C2C] mb-4" style={{lineHeight: '1.2'}}>
+                                                        {recipe.name}
+                                                    </h3>
+                                                    
+                                                    <h4 className="text-xs font-black text-[#2C2C2C] mb-2 uppercase tracking-wider">Zutaten:</h4>
+                                                    <ul className="space-y-1 mb-4">
+                                                        {recipe.ingredients.map((ing, idx) => (
+                                                            <li key={idx} className="text-sm text-gray-700 flex">
+                                                                <span className="mr-2">•</span>
+                                                                <span><strong>{ing.amount}</strong> {ing.unit} {ing.name}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+
+                                                    {recipe.optional.length > 0 && (
+                                                        <>
+                                                            <h4 className="text-xs font-black text-[#2C2C2C] mb-2 uppercase tracking-wider">Optional:</h4>
+                                                            <ul className="space-y-1">
+                                                                {recipe.optional.map((opt, idx) => (
+                                                                    <li key={idx} className="text-sm text-gray-700 flex">
+                                                                        <span className="mr-2">•</span>
+                                                                        <span>{opt.name} ({opt.defaultAmount} {opt.unit})</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function MealCard({ title, meal, recipes, filterCategory, onUpdate, onToggleOptional }) {
+            const filteredRecipes = Object.entries(recipes);
+            const selectedRecipe = meal.recipeId ? recipes[meal.recipeId] : null;
+
+            return (
+                <div className="border-2 border-[#E8D5C4] rounded-xl p-4">
+                    <h3 className="text-xs font-bold text-[#2C2C2C] mb-3 uppercase tracking-[0.15em]">{title}</h3>
+                    
+                    {selectedRecipe && RECIPE_IMAGES[meal.recipeId] && (
+                        <img 
+                            src={RECIPE_IMAGES[meal.recipeId]} 
+                            alt={selectedRecipe.name}
+                            className="w-full h-40 object-cover rounded-lg mb-3"
+                        />
+                    )}
+                    
+                    <select
+                        value={meal.recipeId || ''}
+                        onChange={(e) => onUpdate('recipeId', e.target.value || null)}
+                        className="w-full px-3 py-2 border-2 border-[#E8D5C4] rounded-lg mb-3 focus:outline-none focus:border-[#2C2C2C] font-medium"
+                    >
+                        <option value="">Rezept auswählen...</option>
+                        {filteredRecipes.map(([id, recipe]) => (
+                            <option key={id} value={id}>{recipe.name}</option>
+                        ))}
+                    </select>
+
+                    {meal.recipeId && (
+                        <>
+                            <div className="mb-3">
+                                <label className="block text-xs font-bold text-[#2C2C2C] mb-1 uppercase tracking-wider">Portionen:</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={meal.portions}
+                                    onChange={(e) => onUpdate('portions', parseInt(e.target.value) || 0)}
+                                    className="w-full px-3 py-2 border-2 border-[#E8D5C4] rounded-lg focus:outline-none focus:border-[#2C2C2C]"
+                                />
+                            </div>
+
+                            {selectedRecipe.optional.length > 0 && (
+                                <div>
+                                    <label className="block text-xs font-bold text-[#2C2C2C] mb-2 uppercase tracking-wider">Optional:</label>
+                                    <div className="space-y-2">
+                                        {selectedRecipe.optional.map((opt, idx) => {
+                                            const optIngredient = meal.optionalIngredients.find(o => o.name === opt.name);
+                                            const isChecked = !!optIngredient;
+                                            const currentAmount = optIngredient?.amount || opt.defaultAmount;
+                                            
+                                            return (
+                                                <div key={idx} className="flex items-center gap-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isChecked}
+                                                        onChange={() => onToggleOptional(opt)}
+                                                        className="w-4 h-4 rounded flex-shrink-0"
+                                                    />
+                                                    <span className="text-sm text-[#2C2C2C] flex-shrink-0">{opt.name}</span>
+                                                    {isChecked && (
+                                                        <div className="flex items-center gap-1 ml-auto">
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step={opt.unit === 'Scheiben' || opt.unit === 'Stück' ? '1' : '0.5'}
+                                                                value={currentAmount}
+                                                                onChange={(e) => onUpdate('optionalAmount', { 
+                                                                    name: opt.name, 
+                                                                    amount: parseFloat(e.target.value) || 0,
+                                                                    unit: opt.unit
+                                                                })}
+                                                                className="w-16 px-2 py-1 border-2 border-[#E8D5C4] rounded text-sm focus:outline-none focus:border-[#2C2C2C]"
+                                                            />
+                                                            <span className="text-xs text-gray-600">{opt.unit}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+            );
+        }
+
+        function ShoppingItem({ item, isChecked, onToggle }) {
+            return (
+                <div className={`flex items-start gap-3 p-3 rounded-lg transition-all ${
+                    isChecked 
+                        ? 'bg-[#E8D5C4] opacity-60' 
+                        : 'bg-gray-50 hover:bg-gray-100'
+                }`}>
+                    <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={onToggle}
+                        className="w-5 h-5 mt-1 rounded cursor-pointer no-print"
+                    />
+                    <div className="flex-1">
+                        <div className={`font-semibold ${isChecked ? 'line-through text-gray-500' : 'text-[#2C2C2C]'}`}>
+                            {item.name}
+                        </div>
+                        <div className="text-xs text-gray-600 mt-1">
+                            {item.usedIn.join(', ')}
+                        </div>
+                    </div>
+                    <div className="text-right ml-4">
+                        <div className={`font-bold ${isChecked ? 'line-through text-gray-500' : 'text-[#2C2C2C]'}`}>
+                            {item.amount > 0 ? Math.round(item.amount * 10) / 10 : '—'} {item.unit}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<WochenplanApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
